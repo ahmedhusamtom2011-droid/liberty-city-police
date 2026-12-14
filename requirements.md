@@ -2,6 +2,7 @@
 
 - The website name is **Liberty City Police**.
 - The site must present an official police-department identity in English.
+- The visual theme must use blue and black as its primary colors.
 - The former BETA account is represented as **CHIEF OF POLICE**.
 - REX is represented as **Deputy**.
 - The page includes a dark, military-inspired institutional homepage with responsive navigation.
