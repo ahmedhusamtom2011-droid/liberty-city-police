@@ -1,11 +1,9 @@
 # Product requirements
 
-- The website name is **Liberty City Police**.
-- The site must present an official police-department identity in English.
-- The visual theme must use blue and black as its primary colors.
-- The former BETA account is represented as **CHIEF OF POLICE**.
-- REX is represented as **Deputy**.
-- The page includes a dark, military-inspired institutional homepage with responsive navigation.
-- The page includes leadership, ranks, news/announcements, recruitment, and contact sections.
-- The interface must feel organized, authoritative, and usable on desktop and mobile.
-- The initial version is a polished static frontend; no backend, login, or database is required.
+- The website brand is **Liberty City Police** and must be completely separate from the MARINES brand.
+- The product is a single Arabic login portal inspired by the supplied reference layout: black background, thin top rule, centered wordmark, mission statement, secure login form, footer, and responsive mobile layout.
+- The visual theme must use black and Liberty blue as its primary colors.
+- The former REX account is represented as **CHIF OF PL** (Chief of Police).
+- The former BETA account is represented as **D. CHIEF OF PL** (Deputy Chief of Police).
+- No MARINES wordmark, logo, or brand reference may appear in the product.
+- Login and registration interactions are local demo interactions only; no backend, login, or database is required.

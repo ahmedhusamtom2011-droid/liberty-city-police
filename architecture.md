@@ -8,7 +8,7 @@
 
 ## Design movement
 
-- **Tactical editorial / command-center brutalism** — 0.62: a disciplined police command interface with restrained utility details, hard edges, and a luminous signal color.
+- **Liberty City command-center minimalism** — 0.62: a disciplined police command interface with restrained utility details, hard edges, and a luminous signal color.
 - **Civic modernism** — 0.21: a warmer public-service presentation with civic typography and open spacing.
 - **Noir intelligence dossier** — 0.17: a more cinematic, classified-file visual language with high contrast.
 
@@ -27,13 +27,13 @@ Ink navy and graphite create a night-shift command-room base. Cool ivory keeps t
 
 ## Layout paradigm
 
-A vertical operational briefing: oversized hero statement, offset command console, horizontal status ticker, then staggered content blocks that feel like clipped field reports rather than a symmetrical card grid.
+A focused command-portal split: centered police wordmark at the top, mission statement on one side, secure login on the other, and a restrained footer. On mobile, the two columns stack into a single calm intake flow.
 
 ## Signature elements
 
-- Thin amber rule lines and numbered section markers.
-- Shield mark with a four-point star and compact uppercase wordmark.
-- Small `LIVE / STATUS / UNIT` labels that make static content feel operational.
+- Thin Liberty-blue rule line and numbered top marker.
+- Compact police wordmark with an Arabic command subtitle.
+- Small status labels, account-role mapping, and security note that make the portal feel operational.
 
 ## Interaction philosophy
 
@@ -45,7 +45,7 @@ Use short 180–420ms transitions with ease-out timing. Reveal hero console elem
 
 ## Typography system
 
-Use `Inter` for utility text and body copy, with `Space Grotesk` for display headlines and labels. Uppercase tracking is reserved for navigation, metadata, and section markers. Display headings use tight line-height and occasional italic emphasis for a human, editorial edge.
+Use `Inter` for utility text and body copy, with `Space Grotesk` for display headlines and labels. Uppercase tracking is reserved for the wordmark, metadata, account aliases, and section markers. Display headings use tight line-height and occasional italic emphasis for a human, editorial edge.
 
 ## Brand essence
 
@@ -64,4 +64,4 @@ A compact shield enclosing a four-point star, paired with a two-line wordmark wh
 
 ## Signature brand color
 
-Signal Blue `#4D9DFF`.
+Liberty Blue `#3F8CFF`.
