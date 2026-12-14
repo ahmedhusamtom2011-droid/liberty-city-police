@@ -23,7 +23,7 @@ The confirmed design direction is the first option.
 
 ## Color philosophy
 
-Ink navy and graphite create a night-shift command-room base. Warm ivory keeps the site civic and readable. Signal amber is the ownable brand color: it behaves like a patrol beacon and highlights only decisions, status, and calls to action.
+Ink navy and graphite create a night-shift command-room base. Cool ivory keeps the site civic and readable. Signal blue is the ownable brand color: it behaves like a patrol beacon and highlights only decisions, status, and calls to action.
 
 ## Layout paradigm
 
@@ -64,4 +64,4 @@ A compact shield enclosing a four-point star, paired with a two-line wordmark wh
 
 ## Signature brand color
 
-Signal Amber `#F4B544`.
+Signal Blue `#4D9DFF`.
