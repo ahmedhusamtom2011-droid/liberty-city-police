@@ -3,7 +3,8 @@
 ## Stack
 
 - Vite 6 with semantic HTML, vanilla JavaScript, and CSS.
-- Static frontend only; no server or database is required for the first release.
+- Vite frontend served through an Express 5 runtime with a managed MySQL database for users, reports, and department configuration.
+- The server exposes small JSON endpoints for health, user heartbeats, dashboard aggregation, and report creation; the browser keeps only the local portal session marker.
 - `public/manus-routes.json` declares the homepage route for Webdev.
 
 ## Design movement
@@ -37,7 +38,7 @@ A focused command-portal split: centered police wordmark at the top, mission sta
 
 ## Interaction philosophy
 
-Interactions should feel like opening a secure dispatch panel: fast, direct, and reversible. Navigation collapses into a clear mobile drawer; CTAs scroll to the exact next action; the recruitment form confirms locally without pretending to submit to a backend.
+Interactions should feel like opening a secure dispatch panel: fast, direct, and reversible. Login records a live activity heartbeat, the dashboard reads current database aggregates, and report creation confirms only after the record is persisted.
 
 ## Animation
 
@@ -60,7 +61,7 @@ Headlines are brief and declarative. CTAs are active and specific. Microcopy is 
 
 ## Wordmark & logo
 
-A compact shield enclosing a four-point star, paired with a two-line wordmark where `LIBERTY CITY` is tracked wide above `POLICE DEPARTMENT`. The mark appears in ivory with an amber signal inset.
+A compact shield enclosing a four-point star, paired with a two-line wordmark where `LIBERTY CITY` is tracked wide above `POLICE DEPARTMENT`. The mark appears in ivory with a Liberty-blue signal inset.
 
 ## Signature brand color
 
