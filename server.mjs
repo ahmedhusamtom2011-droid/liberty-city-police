@@ -378,6 +378,7 @@ if (isProduction) {
       res.type('html').send(html.replace(/<script type="module" src="\/\@vite\/client"><\/script>\s*/g, ''));
     } catch (error) { next(error); }
   });
+  app.get('/@vite/client', (_req, res) => res.type('js').send('export {};'));
   app.use(vite.middlewares);
 }
 
