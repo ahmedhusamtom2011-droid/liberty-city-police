@@ -1,8 +1,8 @@
 import express from 'express';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
-import { createServer as createViteServer } from 'vite';
 import mysql from 'mysql2/promise';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -369,7 +369,15 @@ if (isProduction) {
   });
   app.use((_req, res) => res.status(404).json({ error: 'not_found' }));
 } else {
-  const vite = await createViteServer({ server: { middlewareMode: true, host: '0.0.0.0' }, appType: 'spa' });
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({ server: { middlewareMode: true, host: '0.0.0.0', hmr: false }, appType: 'spa' });
+  app.get('/', async (req, res, next) => {
+    try {
+      const source = await readFile(path.join(__dirname, 'index.html'), 'utf8');
+      const html = await vite.transformIndexHtml(req.originalUrl, source);
+      res.type('html').send(html.replace(/<script type="module" src="\/\@vite\/client"><\/script>\s*/g, ''));
+    } catch (error) { next(error); }
+  });
   app.use(vite.middlewares);
 }
 
