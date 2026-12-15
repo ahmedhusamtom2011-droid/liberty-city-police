@@ -4,7 +4,6 @@ const mark = `
   <span class="mark" aria-hidden="true">
     <span class="mark__glyph">م</span>
   </span>`;
-
 const arrow = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6"/></svg>`;
 const lock = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>`;
 
@@ -12,7 +11,6 @@ const app = document.querySelector('#app');
 app.innerHTML = `
   <div class="page-shell">
     <div class="top-rule" aria-hidden="true"><span>1</span></div>
-
     <header class="site-header">
       <a class="wordmark" href="#main" aria-label="Liberty City Police home">
         <span class="wordmark__latin">LIBERTY CITY POLICE</span>
@@ -36,26 +34,17 @@ app.innerHTML = `
         <p class="panel-copy">أدخل بيانات اعتمادك للوصول إلى المقر.</p>
         <form id="login-form" class="login-form">
           <label for="username">اسم المستخدم</label>
-          <input id="username" name="username" type="text" autocomplete="username" placeholder="مثال: REX" required />
+          <input id="username" name="username" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم" required />
           <label for="password">كلمة المرور</label>
           <input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
           <button type="submit" class="login-button">دخول آمن ${arrow}</button>
         </form>
-        <div class="account-note">
-          <div class="account-note__head"><span>حسابات القيادة</span><span class="account-note__line"></span></div>
-          <div class="account-row"><span class="account-row__alias">REX</span><span class="account-row__role">CHIF OF PL</span></div>
-          <div class="account-row"><span class="account-row__alias">BETA</span><span class="account-row__role">D. CHIEF OF PL</span></div>
-        </div>
         <div class="register-line"><span>ليس لديك حساب؟</span><button type="button" id="register-button">إنشاء حساب</button></div>
         <div class="security-note">${lock}<span>جميع الاتصالات محمية ومراقبة من قيادة الجهاز.</span></div>
       </section>
     </main>
 
-    <footer class="site-footer">
-      <span>LIBERTY CITY POLICE</span>
-      <span>المقر الإلكتروني</span>
-    </footer>
-
+    <footer class="site-footer"><span>LIBERTY CITY POLICE</span><span>المقر الإلكتروني</span></footer>
     <div class="toast" role="status" aria-live="polite"></div>
   </div>
 `;
@@ -69,12 +58,41 @@ function showToast(message) {
   toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 4000);
 }
 
+function renderAuthenticatedState() {
+  const panel = document.querySelector('.login-panel');
+  panel.classList.add('login-panel--success');
+  panel.innerHTML = `
+    <div class="panel-kicker">تم التحقق بنجاح</div>
+    <h2>مرحبًا بك</h2>
+    <p class="panel-copy">تم فتح بوابة القيادة بأمان. يمكنك متابعة مهامك من هنا.</p>
+    <div class="access-status"><span class="status-dot"></span><span>SECURE ACCESS ACTIVE</span></div>
+    <button type="button" class="logout-button" id="logout-button">تسجيل الخروج</button>
+    <div class="security-note">${lock}<span>الجلسة الحالية محمية ومراقبة.</span></div>
+  `;
+  document.querySelector('#logout-button').addEventListener('click', () => {
+    sessionStorage.removeItem('lcp-authenticated');
+    window.location.reload();
+  });
+}
+
 document.querySelector('#login-form').addEventListener('submit', (event) => {
   event.preventDefault();
-  const username = new FormData(event.currentTarget).get('username');
-  showToast(`تم استلام محاولة الدخول للحساب ${username.toString().toUpperCase()}`);
+  const data = new FormData(event.currentTarget);
+  const username = String(data.get('username') || '').trim().toLowerCase();
+  const password = String(data.get('password') || '').trim();
+  const allowedUsers = new Set(['rex', 'beta']);
+
+  if (!allowedUsers.has(username) || !password) {
+    showToast('تعذر تسجيل الدخول. راجع البيانات وحاول مرة أخرى.');
+    return;
+  }
+
+  sessionStorage.setItem('lcp-authenticated', 'true');
+  renderAuthenticatedState();
 });
 
 document.querySelector('#register-button').addEventListener('click', () => {
   showToast('التسجيل متاح عن طريق قيادة الجهاز فقط');
 });
+
+if (sessionStorage.getItem('lcp-authenticated') === 'true') renderAuthenticatedState();
