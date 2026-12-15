@@ -4,7 +4,7 @@
 
 - Vite 6 with semantic HTML, vanilla JavaScript, and CSS.
 - Vite frontend served through an Express 5 runtime with a managed MySQL database for users, reports, and department configuration.
-- The server exposes small JSON endpoints for health, user heartbeats, dashboard aggregation, and report creation; the browser keeps only the local portal session marker.
+- The server exposes JSON endpoints for registration, login, approval polling, admin approval, user heartbeats, dashboard aggregation, and detailed report creation; the browser keeps only a short-lived local session marker.
 - `public/manus-routes.json` declares the homepage route for Webdev.
 
 ## Design movement
@@ -38,7 +38,7 @@ A focused command-portal split: centered police wordmark at the top, mission sta
 
 ## Interaction philosophy
 
-Interactions should feel like opening a secure dispatch panel: fast, direct, and reversible. Login records a live activity heartbeat, the dashboard reads current database aggregates, and report creation confirms only after the record is persisted.
+Interactions should feel like opening a secure dispatch panel: fast, direct, and reversible. Login records a live activity heartbeat, new personnel wait in an approval queue, approved applicants enter automatically, and report creation confirms only after the detailed record is persisted.
 
 ## Animation
 
