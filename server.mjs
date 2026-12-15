@@ -1,7 +1,7 @@
 import express from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import { createServer as createViteServer } from 'vite';
 import mysql from 'mysql2/promise';
 
@@ -17,6 +17,9 @@ const ADMIN_DEFAULTS = {
   beta: { rank: 'نائب قائد الشرطة', position: 'D. CHIEF OF PL' }
 };
 const RANKS = ['كاديت', 'شرطي', 'عريف', 'رقيب', 'ملازم', 'نقيب', 'رائد', 'مقدم', 'عقيد', 'عميد', 'قائد الشرطة'];
+const DISCORD_GUILD_ID = '1581272534329073719';
+const DISCORD_REDIRECT_URI = process.env.DISCORD_REDIRECT_URI || 'https://8328-i22a4a5zkf690tgw93a5a-d7aa8a53.sg1.manus.computer/api/discord/callback';
+const discordOAuthStates = new Map();
 const pool = mysql.createPool({
   uri: process.env.DATABASE_URL,
   waitForConnections: true,
@@ -52,10 +55,48 @@ function publicAccount(row) {
     status: row.status
   };
 }
+function discordSessionSecret() { return process.env.DISCORD_CLIENT_SECRET || 'development-session-secret'; }
+function signSession(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signature = createHmac('sha256', discordSessionSecret()).update(body).digest('base64url');
+  return `${body}.${signature}`;
+}
+function readSession(req) {
+  const cookies = Object.fromEntries(String(req.headers.cookie || '').split(';').map((part) => part.trim().split('=').map(decodeURIComponent)).filter(([key, value]) => key && value));
+  const token = cookies.lcp_session;
+  if (!token) return null;
+  const [body, signature] = token.split('.');
+  if (!body || !signature) return null;
+  const expected = createHmac('sha256', discordSessionSecret()).update(body).digest('base64url');
+  if (signature.length !== expected.length || !timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) return null;
+  try {
+    const payload = JSON.parse(Buffer.from(body, 'base64url').toString('utf8'));
+    return payload.exp > Math.floor(Date.now() / 1000) ? payload : null;
+  } catch { return null; }
+}
+function cookieHeader(name, value, maxAge) { return `${name}=${encodeURIComponent(value)}; Max-Age=${maxAge}; Path=/; HttpOnly; SameSite=None; Secure`; }
+async function discordJson(url, options = {}) {
+  const response = await fetch(url, options);
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) { const error = new Error(body.message || 'discord_request_failed'); error.status = response.status; throw error; }
+  return body;
+}
+function discordDisplayName(user) { return cleanText(user.global_name || user.username || `Discord ${user.id}`, 128); }
+function discordAccountUsername(user) { return `discord_${String(user.id).replace(/[^0-9]/g, '')}`.slice(0, 64); }
+function requestCookies(req) { return Object.fromEntries(String(req.headers.cookie || '').split(';').map((part) => part.trim().split('=').map(decodeURIComponent)).filter(([key, value]) => key && value)); }
+function isDiscordAdmin(user) {
+  const configuredIds = new Set(String(process.env.DISCORD_ADMIN_USER_IDS || '').split(',').map((id) => id.trim()).filter(Boolean));
+  return configuredIds.has(String(user.id)) || ['rex', 'beta'].includes(cleanUsername(user.username)) || ['rex', 'beta'].includes(cleanUsername(user.global_name));
+}
+async function sessionAccount(req) {
+  const session = readSession(req);
+  if (!session?.username) return null;
+  const [[account]] = await pool.query("SELECT * FROM lcp_accounts WHERE username = ? AND status = 'approved'", [session.username]);
+  return account || null;
+}
 function isAdminUsername(username) { return ADMIN_USERS.has(cleanUsername(username)); }
 async function requireAdmin(username) {
   const clean = cleanUsername(username);
-  if (!isAdminUsername(clean)) return null;
   const [[admin]] = await pool.query('SELECT * FROM lcp_accounts WHERE username = ? AND status = \'approved\' AND is_admin = 1', [clean]);
   return admin || null;
 }
@@ -139,7 +180,66 @@ app.get('/api/health', async (_req, res) => {
   catch (error) { console.error('[health]', error.code || error.message); res.status(503).json({ ok: false }); }
 });
 
+app.get('/api/discord/login', (_req, res) => {
+  if (!process.env.DISCORD_CLIENT_ID || !process.env.DISCORD_CLIENT_SECRET || !process.env.DISCORD_BOT_TOKEN) return res.status(503).json({ error: 'discord_not_configured' });
+  const state = randomBytes(24).toString('hex');
+  const nonce = randomBytes(24).toString('hex');
+  discordOAuthStates.set(state, { nonce, createdAt: Date.now() });
+  for (const [savedState, saved] of discordOAuthStates) if (Date.now() - saved.createdAt > 10 * 60 * 1000) discordOAuthStates.delete(savedState);
+  res.setHeader('Set-Cookie', cookieHeader('lcp_oauth_nonce', nonce, 600));
+  const params = new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID, response_type: 'code', redirect_uri: DISCORD_REDIRECT_URI, scope: 'identify guilds.members.read', state, prompt: 'consent' });
+  res.redirect(`https://discord.com/oauth2/authorize?${params}`);
+});
+
+app.get('/api/discord/callback', async (req, res) => {
+  const state = cleanText(req.query.state, 128);
+  const saved = discordOAuthStates.get(state);
+  discordOAuthStates.delete(state);
+  const cookies = requestCookies(req);
+  if (!saved || Date.now() - saved.createdAt > 10 * 60 * 1000 || cookies.lcp_oauth_nonce !== saved.nonce) return res.redirect('/?discord=invalid_state');
+  if (req.query.error) return res.redirect('/?discord=cancelled');
+  try {
+    const tokenBody = new URLSearchParams({ client_id: process.env.DISCORD_CLIENT_ID, client_secret: process.env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code: String(req.query.code || ''), redirect_uri: DISCORD_REDIRECT_URI });
+    const token = await discordJson('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: tokenBody });
+    const user = await discordJson('https://discord.com/api/users/@me', { headers: { Authorization: `Bearer ${token.access_token}` } });
+    const member = await discordJson(`https://discord.com/api/users/@me/guilds/${DISCORD_GUILD_ID}/member`, { headers: { Authorization: `Bearer ${token.access_token}` } });
+    const roles = await discordJson(`https://discord.com/api/guilds/${DISCORD_GUILD_ID}/roles`, { headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` } });
+    const lspdRole = roles.find((role) => cleanText(role.name, 64).toUpperCase() === 'LSPD');
+    if (!lspdRole || !Array.isArray(member.roles) || !member.roles.includes(lspdRole.id)) return res.redirect('/?discord=not_lspd');
+    await ensureSchema();
+    const username = discordAccountUsername(user);
+    const admin = isDiscordAdmin(user);
+    const displayName = discordDisplayName(user);
+    const isRex = cleanUsername(user.username) === 'rex' || cleanUsername(user.global_name) === 'rex';
+    await pool.execute(`INSERT INTO lcp_accounts (username, password_hash, rank_name, position, status, is_admin)
+      VALUES (?, NULL, ?, ?, 'approved', ?)
+      ON DUPLICATE KEY UPDATE position = IF(is_admin = 1, position, VALUES(position)), status = 'approved', is_admin = GREATEST(is_admin, VALUES(is_admin))`,
+      [username, admin ? (isRex ? 'قائد الشرطة' : 'نائب قائد الشرطة') : 'كاديت', admin ? (isRex ? 'CHIF OF PL' : 'D. CHIEF OF PL') : displayName, admin ? 1 : 0]);
+    const session = signSession({ username, discordId: String(user.id), displayName, exp: Math.floor(Date.now() / 1000) + 60 * 60 * 8 });
+    res.setHeader('Set-Cookie', [cookieHeader('lcp_session', session, 60 * 60 * 8), cookieHeader('lcp_oauth_nonce', '', 0)]);
+    res.redirect('/');
+  } catch (error) {
+    console.error('[discord-callback]', error.code || error.message);
+    res.redirect(`/?discord=${error.status === 401 || error.status === 403 ? 'not_lspd' : 'unavailable'}`);
+  }
+});
+
+app.get('/api/auth/me', async (req, res) => {
+  try {
+    const account = await sessionAccount(req);
+    if (!account) return res.status(401).json({ error: 'unauthenticated' });
+    await pool.execute('INSERT INTO lcp_users (username, role, last_seen) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE role = VALUES(role), last_seen = UTC_TIMESTAMP()', [account.username, account.position || account.rank_name]);
+    res.set('Cache-Control', 'no-store').json({ ok: true, account: publicAccount(account) });
+  } catch (error) { console.error('[auth-me]', error.code || error.message); res.status(503).json({ error: 'database_unavailable' }); }
+});
+
+app.post('/api/discord/logout', (_req, res) => {
+  res.setHeader('Set-Cookie', cookieHeader('lcp_session', '', 0));
+  res.json({ ok: true });
+});
+
 app.post('/api/auth/register', async (req, res) => {
+  if (req.path === '/api/auth/register') return res.status(410).json({ error: 'discord_only' });
   const username = cleanUsername(req.body?.username);
   const password = String(req.body?.password || '');
   if (!/^[a-z0-9_]{3,32}$/.test(username) || ADMIN_USERS.has(username) || password.length < 4) return res.status(400).json({ error: 'invalid_registration' });
@@ -164,6 +264,7 @@ app.get('/api/auth/status', async (req, res) => {
 });
 
 app.post('/api/auth/login', async (req, res) => {
+  if (req.path === '/api/auth/login') return res.status(410).json({ error: 'discord_only' });
   const username = cleanUsername(req.body?.username);
   const password = String(req.body?.password || '');
   if (!username || !password) return res.status(400).json({ error: 'invalid_credentials' });
@@ -180,10 +281,11 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 app.post('/api/session/heartbeat', async (req, res) => {
-  const username = cleanUsername(req.body?.username);
-  if (!username) return res.status(400).json({ error: 'invalid_user' });
   try {
     await ensureSchema();
+    const viewer = await sessionAccount(req);
+    const username = viewer?.username;
+    if (!username) return res.status(401).json({ error: 'unauthenticated' });
     const [[account]] = await pool.query('SELECT * FROM lcp_accounts WHERE username = ? AND status = \'approved\'', [username]);
     if (!account) return res.status(403).json({ error: 'not_approved' });
     await pool.execute('INSERT INTO lcp_users (username, role, last_seen) VALUES (?, ?, UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE role = VALUES(role), last_seen = UTC_TIMESTAMP()', [username, account.position || account.rank_name]);
@@ -194,21 +296,23 @@ app.post('/api/session/heartbeat', async (req, res) => {
 app.get('/api/admin/pending', async (req, res) => {
   try {
     await ensureSchema();
-    if (!await requireAdmin(req.query.admin)) return res.status(403).json({ error: 'admin_only' });
+    const viewer = await sessionAccount(req);
+    if (!viewer?.is_admin || !await requireAdmin(viewer.username)) return res.status(403).json({ error: 'admin_only' });
     const [accounts] = await pool.query("SELECT username, rank_name, position, status, created_at AS createdAt FROM lcp_accounts WHERE status = 'pending' ORDER BY created_at ASC");
     res.json({ accounts });
   } catch (error) { console.error('[pending]', error.code || error.message); res.status(503).json({ error: 'database_unavailable' }); }
 });
 
 app.post('/api/admin/approve', async (req, res) => {
-  const admin = cleanUsername(req.body?.admin);
   const username = cleanUsername(req.body?.username);
   const rank = cleanText(req.body?.rank, 64);
   const position = cleanText(req.body?.position, 128);
   if (!username || !RANKS.includes(rank) || !position) return res.status(400).json({ error: 'invalid_approval' });
   try {
     await ensureSchema();
-    if (!await requireAdmin(admin)) return res.status(403).json({ error: 'admin_only' });
+    const viewer = await sessionAccount(req);
+    const admin = viewer?.username;
+    if (!viewer?.is_admin || !admin || !await requireAdmin(admin)) return res.status(403).json({ error: 'admin_only' });
     const [result] = await pool.execute("UPDATE lcp_accounts SET rank_name = ?, position = ?, status = 'approved', approved_by = ?, approved_at = UTC_TIMESTAMP() WHERE username = ? AND status = 'pending'", [rank, position, admin, username]);
     if (!result.affectedRows) return res.status(404).json({ error: 'pending_account_not_found' });
     const [[account]] = await pool.query('SELECT username, rank_name, position, status, is_admin FROM lcp_accounts WHERE username = ?', [username]);
@@ -220,7 +324,9 @@ app.get('/api/dashboard', async (req, res) => {
   try {
     await ensureSchema();
     res.set('Cache-Control', 'no-store');
-    const viewer = cleanUsername(req.query.viewer);
+    const viewerAccount = await sessionAccount(req);
+    if (!viewerAccount) return res.status(401).json({ error: 'unauthenticated' });
+    const viewer = viewerAccount.username;
     const [[activeUsers]] = await pool.query("SELECT COUNT(*) AS count FROM lcp_users WHERE last_seen >= UTC_TIMESTAMP() - INTERVAL 5 MINUTE");
     const [[openReports]] = await pool.query("SELECT COUNT(*) AS count FROM lcp_reports WHERE status = 'open'");
     const [[departmentsCount]] = await pool.query("SELECT COUNT(*) AS count FROM lcp_departments WHERE status = 'active'");
@@ -242,10 +348,12 @@ app.post('/api/reports', async (req, res) => {
   const details = cleanText(req.body?.details, 4000);
   const department = cleanText(req.body?.department, 128);
   const priority = ['low', 'normal', 'high'].includes(req.body?.priority) ? req.body.priority : 'normal';
-  const createdBy = cleanUsername(req.body?.createdBy);
-  if (!title || !details || !department || !createdBy) return res.status(400).json({ error: 'invalid_report' });
+  if (!title || !details || !department) return res.status(400).json({ error: 'invalid_report' });
   try {
     await ensureSchema();
+    const viewer = await sessionAccount(req);
+    const createdBy = viewer?.username;
+    if (!createdBy) return res.status(401).json({ error: 'unauthenticated' });
     const [[account]] = await pool.query("SELECT username FROM lcp_accounts WHERE username = ? AND status = 'approved'", [createdBy]);
     if (!account) return res.status(403).json({ error: 'not_approved' });
     const [result] = await pool.execute('INSERT INTO lcp_reports (title, details, department, priority, created_by) VALUES (?, ?, ?, ?, ?)', [title, details, department, priority, createdBy]);

@@ -25,9 +25,9 @@ app.innerHTML = `
     <header class="site-header"><a class="wordmark" href="#main" aria-label="Liberty City Police home"><span class="wordmark__latin">LIBERTY CITY POLICE</span><span class="wordmark__arabic">القيادة المركزية</span></a>${mark}<div class="header-status"><span class="status-dot"></span> نظام تشغيل داخلي</div></header>
     <main id="main" class="login-layout">
       <section class="intro-panel" aria-labelledby="intro-title"><div class="intro-panel__eyebrow"><span></span> نظام القيادة والمتابعة</div><h1 id="intro-title">جاهزون<br /><em>للمهمة.</em></h1><p>منصة القيادة والمتابعة الخاصة بجهاز <strong>LIBERTY CITY POLICE</strong>. إدارة دقيقة، وصول منضبط، وقرار أسرع.</p><div class="intro-panel__meta"><span>SECURE OPERATIONS</span><span>V.03 / 2026</span></div></section>
-      <section class="login-panel" aria-labelledby="login-title"><div class="panel-kicker">بوابة الأفراد</div><h2 id="login-title">تسجيل الدخول</h2><p class="panel-copy">أدخل بيانات اعتمادك للوصول إلى المقر.</p><form id="login-form" class="login-form"><label for="username">اسم المستخدم</label><input id="username" name="username" type="text" autocomplete="username" placeholder="أدخل اسم المستخدم" required /><label for="password">كلمة المرور</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required /><button type="submit" class="login-button">دخول آمن ${arrow}</button></form><div class="register-line"><span>ليس لديك حساب؟</span><button type="button" id="register-button">إنشاء حساب</button></div><div class="security-note">${lock}<span>الحسابات الجديدة تدخل بعد اعتماد قيادة الجهاز.</span></div></section>
+      <section class="login-panel" aria-labelledby="login-title"><div class="panel-kicker">بوابة الأفراد</div><h2 id="login-title">دخول أفراد الشرطة</h2><p class="panel-copy">استخدم حساب Discord المرتبط بعضوية Liberty City للوصول الآمن.</p><a class="login-button discord-login-button" href="/api/discord/login">تسجيل الدخول عبر Discord ${arrow}</a><div class="access-rule"><span class="status-dot"></span><span>الوصول مخصص لمن يملك رتبة <strong>LSPD</strong> داخل سيرفر Liberty City.</span></div><div class="security-note">${lock}<span>لا يتم قبول رتبة VISITOR وحدها، ويتم التحقق من الصلاحية على الخادم.</span></div></section>
     </main>
-    <footer class="site-footer"><span>LIBERTY CITY POLICE</span><span>المقر الإلكتروني</span></footer>
+    <footer class="site-footer"><a href="https://libertycity-emcyxrj8.manus.space" target="_blank" rel="noreferrer">LIBERTY CITY</a><span>المقر الإلكتروني</span></footer>
     <div class="register-modal" id="register-modal" hidden><div class="register-modal__box"><div class="report-modal__top"><span class="card-kicker">NEW PERSONNEL</span><button class="report-modal__close" id="close-register-modal" aria-label="إغلاق">×</button></div><h3>طلب حساب جديد</h3><p class="modal-copy">اكتب بياناتك، وسيظهر الطلب لدى لوحة قبول القيادة.</p><form class="register-form" id="register-form"><label>اسم المستخدم<input name="username" pattern="[a-zA-Z0-9_]{3,32}" maxlength="32" required /></label><label>كلمة المرور<input name="password" type="password" minlength="4" required /></label><button class="report-form__submit" type="submit">إرسال طلب القبول</button></form><div class="approval-wait" id="approval-wait" hidden><span class="status-dot"></span><b>الطلب قيد المراجعة</b><small>سيتم إدخالك تلقائيًا فور اعتمادك من القيادة.</small></div></div></div>
     <div class="toast" role="status" aria-live="polite"></div>
   </div>
@@ -41,7 +41,7 @@ function escapeHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, (cha
 function emptyDashboard() { return { stats: { activeUsers: 0, openReports: 0, departments: 0 }, online: [], reports: [], departments: [], pendingAccounts: [] }; }
 function getAccount() { try { return JSON.parse(sessionStorage.getItem('lcp-account') || 'null'); } catch { return null; } }
 async function apiJson(url, options) { const response = await fetch(url, options); const data = await response.json().catch(() => ({})); if (!response.ok) { const error = new Error(data.error || 'request_failed'); error.code = data.error; throw error; } return data; }
-async function loadDashboard() { const viewer = encodeURIComponent(sessionStorage.getItem('lcp-user') || ''); return apiJson(`/api/dashboard?viewer=${viewer}&ts=${Date.now()}`, { cache: 'no-store' }); }
+async function loadDashboard() { return apiJson(`/api/dashboard?ts=${Date.now()}`, { cache: 'no-store' }); }
 function departmentIcon(index) { return ['shield', 'users', 'report', 'building'][index % 4]; }
 function rankOptions(selected = 'كاديت') { return ['كاديت', 'شرطي', 'عريف', 'رقيب', 'ملازم', 'نقيب', 'رائد', 'مقدم', 'عقيد', 'عميد', 'قائد الشرطة'].map((rank) => `<option ${rank === selected ? 'selected' : ''}>${rank}</option>`).join(''); }
 function accountLabel(account) { return account?.position || account?.rank || ''; }
@@ -81,7 +81,7 @@ async function renderDashboard() {
     </section>
     <div class="report-modal" id="report-modal" hidden><div class="report-modal__box"><div class="report-modal__top"><span class="card-kicker">NEW REPORT</span><button class="report-modal__close" id="close-report-modal" aria-label="إغلاق">×</button></div><h3>إضافة تقرير فعلي</h3><form class="report-form" id="report-form"><label>عنوان التقرير<input name="title" maxlength="160" required /></label><label>ماذا حدث في الحالة؟<textarea name="details" maxlength="4000" rows="5" placeholder="اكتب تفاصيل الحالة والإجراءات التي تمت..." required></textarea></label><label>القسم<select name="department" required>${departmentOptions}</select></label><label>الأولوية<select name="priority"><option value="normal">عادية</option><option value="high">عالية</option><option value="low">منخفضة</option></select></label><button class="report-form__submit" type="submit">حفظ التقرير</button></form></div></div>
   `;
-  document.querySelector('#logout-button').addEventListener('click', () => { sessionStorage.clear(); window.location.reload(); });
+  document.querySelector('#logout-button').addEventListener('click', async () => { await fetch('/api/discord/logout', { method: 'POST' }); sessionStorage.clear(); window.location.reload(); });
   document.querySelector('#refresh-roster').addEventListener('click', renderDashboard);
   const modal = document.querySelector('#report-modal');
   const openModal = () => { modal.hidden = false; };
@@ -92,7 +92,7 @@ async function renderDashboard() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     try {
-      await apiJson('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: form.get('title'), details: form.get('details'), department: form.get('department'), priority: form.get('priority'), createdBy: sessionStorage.getItem('lcp-user') }) });
+      await apiJson('/api/reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: form.get('title'), details: form.get('details'), department: form.get('department'), priority: form.get('priority') }) });
       modal.hidden = true; showToast('تم حفظ التقرير في قاعدة البيانات.'); await renderDashboard();
     } catch { showToast('تعذر حفظ التقرير. حاول مرة أخرى.'); }
   });
@@ -100,47 +100,15 @@ async function renderDashboard() {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     try {
-      await apiJson('/api/admin/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ admin: sessionStorage.getItem('lcp-user'), username: event.currentTarget.dataset.username, rank: formData.get('rank'), position: formData.get('position') }) });
+      await apiJson('/api/admin/approve', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: event.currentTarget.dataset.username, rank: formData.get('rank'), position: formData.get('position') }) });
       showToast('تم قبول الحساب وسيتم إدخال صاحبه تلقائيًا.'); await renderDashboard();
     } catch { showToast('تعذر قبول الحساب. تأكد من الرتبة والمنصب.'); }
   }));
 }
 
-async function login(username, password) {
-  const data = await apiJson('/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-  await finishLogin(data.account);
-}
-
-document.querySelector('#login-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const data = new FormData(event.currentTarget);
-  try { await login(String(data.get('username') || '').trim(), String(data.get('password') || '')); }
-  catch (error) { showToast(error.code === 'pending_approval' ? 'الحساب بانتظار موافقة القيادة.' : 'تعذر تسجيل الدخول. راجع البيانات وحاول مرة أخرى.'); }
-});
-
-document.querySelector('#register-button').addEventListener('click', () => { document.querySelector('#register-modal').hidden = false; });
-document.querySelector('#close-register-modal').addEventListener('click', () => { document.querySelector('#register-modal').hidden = true; });
-document.querySelector('#register-form').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const form = new FormData(event.currentTarget);
-  const username = String(form.get('username') || '').trim().toLowerCase();
-  const password = String(form.get('password') || '');
-  try {
-    await apiJson('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }) });
-    event.currentTarget.hidden = true; document.querySelector('#approval-wait').hidden = false; showToast('تم إرسال الطلب إلى لوحة قبول القيادة.');
-    clearInterval(approvalTimer);
-    approvalTimer = setInterval(async () => {
-      try {
-        const result = await apiJson(`/api/auth/status?username=${encodeURIComponent(username)}&ts=${Date.now()}`, { cache: 'no-store' });
-        if (result.status === 'approved') { clearInterval(approvalTimer); await finishLogin(result.account); showToast('تم قبول الحساب، وتم إدخالك تلقائيًا.'); }
-      } catch { /* keep polling while the request is pending */ }
-    }, 2000);
-  } catch (error) { showToast(error.code === 'already_pending' ? 'يوجد طلب بهذا الاسم قيد المراجعة.' : 'تعذر إرسال الطلب. استخدم اسمًا متاحًا وكلمة مرور صالحة.'); }
-});
-
 (async () => {
-  const account = getAccount();
-  if (sessionStorage.getItem('lcp-authenticated') === 'true' && account?.username) {
-    try { const data = await apiJson('/api/session/heartbeat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: account.username }) }); await finishLogin(data.account); } catch { sessionStorage.clear(); }
-  }
+  const query = new URLSearchParams(window.location.search);
+  const discordMessage = { not_lspd: 'الوصول مقتصر على أفراد LSPD داخل سيرفر Liberty City.', invalid_state: 'انتهت صلاحية محاولة الدخول. أعد المحاولة عبر Discord.', cancelled: 'تم إلغاء تسجيل الدخول عبر Discord.', unavailable: 'تعذر التحقق من Discord حاليًا.' }[query.get('discord')];
+  if (discordMessage) { showToast(discordMessage); window.history.replaceState({}, '', window.location.pathname); }
+  try { const data = await apiJson('/api/auth/me', { cache: 'no-store' }); await finishLogin(data.account); } catch { sessionStorage.clear(); }
 })();
