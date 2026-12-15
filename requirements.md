@@ -2,7 +2,7 @@
 
 - The website brand is **Liberty City Police** and must be completely separate from the MARINES brand.
 - The product is a single Arabic login portal inspired by the supplied reference layout: black background, thin top rule, centered wordmark, mission statement, secure login form, footer, and responsive mobile layout.
-- The visual theme must use black and Liberty blue as its primary colors.
+- The visual theme must use black and Liberty purple as its primary colors, with neon-purple accents inspired by the supplied Liberty City reference image.
 - The former REX account is represented as **CHIF OF PL** (Chief of Police).
 - The former BETA account is represented as **D. CHIEF OF PL** (Deputy Chief of Police).
 - No MARINES wordmark, logo, or brand reference may appear in the product.
